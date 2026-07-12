@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aether — Calendar &amp; Shift Manager</title>
+<style>
+  :root{
+    --cream:#FAF6EF;
+    --beige:#F0E7D8;
+    --beige-dark:#DCCBAE;
+    --beige-darker:#C9B490;
+    --white:#FFFFFF;
+    --text:#221F1A;
+    --text-soft:#5B564C;
+    --text-faint:#8A8377;
+    --accent:#8A6F4E;
+    --accent-dark:#6E5738;
+    --line:#E3D8C2;
+    --danger:#A24936;
+    --ok:#5B7048;
+    --shadow:0 2px 10px rgba(60,50,30,0.08);
+    --radius:12px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    background:var(--cream);
+    color:var(--text);
+    min-height:100vh;
+  }
+  h1,h2,h3,h4{
+    font-family:Georgia,"Iowan Old Style","Palatino Linotype",serif;
+    font-weight:600;
+    margin:0 0 8px 0;
+    letter-spacing:0.2px;
+  }
+  a{color:var(--accent-dark);}
+  button{ font-family:inherit; cursor:pointer; }
+  input,select,textarea{ font-family:inherit; font-size:14px; }
+  ::-webkit-scrollbar{width:10px;height:10px;}
+  ::-webkit-scrollbar-thumb{background:var(--beige-darker);border-radius:8px;}
+  ::-webkit-scrollbar-track{background:var(--beige);}
+
+  #app{display:flex;flex-direction:column;min-height:100vh;}
+
+  header.topbar{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:16px 28px;background:var(--white);border-bottom:1px solid var(--line);
+    position:sticky;top:0;z-index:50;
+  }
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand .mark{
+    width:36px;height:36px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, var(--beige-darker), var(--accent-dark));
+    box-shadow:inset 0 0 0 2px var(--white);
+    flex-shrink:0;
+  }
+  .brand h1{font-size:22px;margin:0;color:var(--text);}
+  .brand .tagline{font-size:11px;color:var(--text-faint);letter-spacing:1.5px;text-transform:uppercase;margin-top:-2px;}
+
+  nav.tabs{display:flex;gap:4px;}
+  nav.tabs button{
+    background:transparent;border:none;padding:10px 16px;border-radius:8px;
+    font-size:14px;color:var(--text-soft);font-weight:500;
+  }
+  nav.tabs button.active{background:var(--beige);color:var(--text);}
+  nav.tabs button:hover{background:var(--beige);}
+
+  .topbar-actions{display:flex;gap:10px;align-items:center;}
+
+  .btn{
+    border:1px solid var(--beige-darker);background:var(--white);color:var(--text);
+    padding:9px 16px;border-radius:8px;font-size:13.5px;font-weight:500;
+    display:inline-flex;align-items:center;gap:6px;
+  }
+  .btn:hover{background:var(--beige);}
+  .btn-primary{background:var(--accent);border-color:var(--accent);color:var(--white);}
+  .btn-primary:hover{background:var(--accent-dark);}
+  .btn-danger{border-color:var(--danger);color:var(--danger);background:var(--white);}
+  .btn-danger:hover{background:#F6E9E5;}
+  .btn-small{padding:5px 10px;font-size:12.5px;border-radius:6px;}
+  .btn-ghost{border:none;background:transparent;color:var(--text-soft);}
+  .btn-ghost:hover{background:var(--beige);}
+
+  main{flex:1;padding:24px 28px 60px;max-width:1400px;margin:0 auto;width:100%;}
+  .view{display:none;}
+  .view.active{display:block;}
+
+  .card{ background:var(--white);border:1px solid var(--line);border-radius:var(--radius); box-shadow:var(--shadow);padding:20px; }
+  .grid-cal{display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start;}
+  @media (max-width:980px){.grid-cal{grid-template-columns:1fr;}}
+
+  .cal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+  .cal-header .month-label{font-size:20px;}
+  .cal-nav{display:flex;gap:6px;align-items:center;}
+  .cal-nav button{width:34px;height:34px;border-radius:8px;border:1px solid var(--beige-darker);background:var(--white);font-size:16px;}
+  .cal-nav button:hover{background:var(--beige);}
+
+  table.month-grid{width:100%;border-collapse:collapse;table-layout:fixed;}
+  table.month-grid th{ font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--text-faint); padding:6px 4px;text-align:left;font-weight:600; }
+  table.month-grid td{ border:1px solid var(--line);vertical-align:top;height:104px;padding:6px; background:var(--white);position:relative; }
+  table.month-grid td.other-month{background:var(--beige);color:var(--text-faint);}
+  table.month-grid td.today{background:#FFFCF5;box-shadow:inset 0 0 0 2px var(--accent);}
+  table.month-grid td.selected{box-shadow:inset 0 0 0 2px var(--accent-dark);}
+  table.month-grid td:hover{background:#FBF5E9;cursor:pointer;}
+  .day-num{font-size:12.5px;font-weight:600;color:var(--text-soft);margin-bottom:4px;}
+  .day-num.today-num{color:var(--accent-dark);}
+  .pill{ font-size:11px;padding:2px 6px;border-radius:5px;margin-bottom:3px;color:var(--white); white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:4px; }
+  .pill .imp{font-size:9px;}
+  .more-link{font-size:10.5px;color:var(--text-faint);margin-top:2px;}
+
+  .agenda-item{ border-left:4px solid var(--accent);background:var(--beige);border-radius:8px; padding:10px 12px;margin-bottom:10px; }
+  .agenda-item .title{font-weight:600;font-size:14px;}
+  .agenda-item .meta{font-size:12px;color:var(--text-soft);margin-top:2px;}
+  .agenda-item .row-actions{margin-top:6px;display:flex;gap:6px;}
+  .empty-note{color:var(--text-faint);font-size:13px;padding:8px 0;}
+
+  .stat-box{background:var(--beige);border-radius:10px;padding:12px 14px;margin-bottom:10px;}
+  .stat-box .num{font-size:22px;font-weight:700;font-family:Georgia,serif;}
+  .stat-box .lbl{font-size:11.5px;color:var(--text-soft);text-transform:uppercase;letter-spacing:0.6px;}
+
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:12.5px;font-weight:600;color:var(--text-soft);margin-bottom:5px;}
+  .field input[type=text],.field input[type=number],.field input[type=date],.field input[type=time],
+  .field input[type=tel],.field input[type=email],.field input[type=url],.field input[type=password],.field select,.field textarea{
+    width:100%;padding:9px 10px;border:1px solid var(--beige-darker);border-radius:8px;background:var(--cream);color:var(--text);
+  }
+  .field textarea{resize:vertical;min-height:60px;}
+  .field-row{display:flex;gap:12px;}
+  .field-row > .field{flex:1;}
+  .checkbox-row{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-bottom:10px;}
+  .checkbox-row input{width:16px;height:16px;}
+  .hint{font-size:11.5px;color:var(--text-faint);margin-top:4px;}
+
+  .swatch-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;}
+  .swatch{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer;}
+  .swatch.sel{border-color:var(--text);}
+
+  .modal-backdrop{ display:none;position:fixed;inset:0;background:rgba(30,25,15,0.35);z-index:100; align-items:flex-start;justify-content:center;overflow-y:auto;padding:40px 16px; }
+  .modal-backdrop.open{display:flex;}
+  .modal{ background:var(--white);border-radius:var(--radius);padding:24px;width:100%;max-width:520px; box-shadow:0 10px 40px rgba(0,0,0,0.2); }
+  .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+  .modal-close{background:none;border:none;font-size:20px;color:var(--text-faint);}
+  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;}
+
+  table.simple{width:100%;border-collapse:collapse;margin-top:10px;}
+  table.simple th{text-align:left;font-size:11.5px;text-transform:uppercase;color:var(--text-faint);padding:6px 8px;border-bottom:1px solid var(--line);}
+  table.simple td{padding:8px;border-bottom:1px solid var(--line);font-size:13.5px;}
+  table.simple tr:last-child td{border-bottom:none;}
+
+  .section-title{font-size:15px;margin:26px 0 4px;border-top:1px solid var(--line);padding-top:20px;}
+  .section-title:first-child{border-top:none;padding-top:0;margin-top:0;}
+  .sub-note{color:var(--text-soft);font-size:13px;margin-bottom:10px;}
+
+  .integration-card{border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px;background:var(--cream);}
+  .integration-card .top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}
+  .integration-card .name{font-weight:600;font-size:14px;}
+  .badge{font-size:10.5px;padding:3px 8px;border-radius:20px;font-weight:600;letter-spacing:0.3px;white-space:nowrap;}
+  .badge.on{background:#E7EFDF;color:var(--ok);}
+  .badge.off{background:var(--beige);color:var(--text-faint);}
+  .integration-card .desc{font-size:12px;color:var(--text-soft);margin-top:4px;}
+
+  .tab-strip{display:flex;gap:6px;margin-bottom:18px;border-bottom:1px solid var(--line);flex-wrap:wrap;}
+  .tab-strip button{ background:none;border:none;padding:10px 6px;font-size:13.5px;color:var(--text-soft); border-bottom:2px solid transparent;margin-bottom:-1px; }
+  .tab-strip button.active{color:var(--text);border-bottom-color:var(--accent);font-weight:600;}
+
+  .log-item{font-size:12.5px;padding:8px 10px;border-bottom:1px solid var(--line);color:var(--text-soft);}
+  .log-item .t{color:var(--text-faint);font-size:11px;}
+
+  .flex-between{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}
+  .muted{color:var(--text-faint);}
+  .imp-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;}
+  .imp-low .imp-dot{background:#9BAE86;}
+  .imp-medium .imp-dot{background:#D7A93A;}
+  .imp-high .imp-dot{background:var(--danger);}
+
+  footer.foot{text-align:center;padding:22px;color:var(--text-faint);font-size:11.5px;}
+
+  .code-box{background:var(--cream);border:1px solid var(--beige-darker);border-radius:8px;padding:8px 10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;word-break:break-all;}
+
+  #loginScreen{position:fixed;inset:0;background:var(--cream);display:flex;align-items:center;justify-content:center;z-index:200;}
+  #loginScreen .card{width:100%;max-width:360px;text-align:center;}
+  #loginScreen .mark{width:48px;height:48px;border-radius:50%;margin:0 auto 14px;background:radial-gradient(circle at 35% 30%, var(--beige-darker), var(--accent-dark));}
+  #loginError{color:var(--danger);font-size:12.5px;margin-top:8px;display:none;}
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <div class="card">
+    <div class="mark"></div>
+    <h2>Aether</h2>
+    <p class="sub-note">Sign in to manage your calendar.</p>
+    <div class="field"><input type="password" id="loginPassword" placeholder="Password"></div>
+    <button class="btn btn-primary" id="loginBtn" style="width:100%;justify-content:center;">Sign in</button>
+    <div id="loginError">Incorrect password.</div>
+  </div>
+</div>
+
+<div id="app" style="display:none;">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark"></div>
+      <div>
+        <h1 id="brandName">Aether</h1>
+        <div class="tagline">Scheduling &amp; Earnings</div>
+      </div>
+    </div>
+    <nav class="tabs">
+      <button data-view="calendar" class="active">Calendar</button>
+      <button data-view="earnings">Earnings</button>
+      <button data-view="settings">Settings</button>
+      <button data-view="log">Activity Log</button>
+    </nav>
+    <div class="topbar-actions">
+      <button class="btn btn-primary" id="newEventBtn">+ New Event</button>
+      <button class="btn btn-ghost btn-small" id="logoutBtn">Sign out</button>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ===================== CALENDAR VIEW ===================== -->
+    <section class="view active" id="view-calendar">
+      <div class="grid-cal">
+        <div class="card">
+          <div class="cal-header">
+            <div class="cal-nav">
+              <button id="prevMonth">‹</button>
+              <button id="todayBtn" class="btn btn-small">Today</button>
+              <button id="nextMonth">›</button>
+            </div>
+            <div class="month-label" id="monthLabel"></div>
+            <div style="width:1px"></div>
+          </div>
+          <table class="month-grid">
+            <thead><tr><th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th></tr></thead>
+            <tbody id="calBody"></tbody>
+          </table>
+        </div>
+        <div>
+          <div class="card" style="margin-bottom:16px;">
+            <h3 id="agendaTitle">Today's Schedule</h3>
+            <div id="agendaList"></div>
+          </div>
+          <div class="card">
+            <h3>This Week So Far</h3>
+            <div class="stat-box"><div class="num" id="weekHours">0.0 hrs</div><div class="lbl">Hours worked</div></div>
+            <div class="stat-box"><div class="num" id="weekNet">$0.00</div><div class="lbl">Net earnings (after tax)</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== EARNINGS VIEW ===================== -->
+    <section class="view" id="view-earnings">
+      <div class="card">
+        <div class="flex-between" style="margin-bottom:16px;">
+          <h2 style="margin:0;">Shift &amp; Earnings Calculator</h2>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <select id="rangePreset">
+              <option value="week">This Week</option>
+              <option value="month" selected>This Month</option>
+              <option value="lastmonth">Last Month</option>
+              <option value="custom">Custom Range</option>
+            </select>
+            <input type="date" id="rangeStart" style="display:none;">
+            <input type="date" id="rangeEnd" style="display:none;">
+            <button class="btn btn-small" id="applyRange">Apply</button>
+            <button class="btn btn-small" id="exportCsvBtn">Export CSV</button>
+            <button class="btn btn-small" id="pushXeroBtn">Push to Xero</button>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:18px;">
+          <div class="stat-box" style="flex:1;min-width:150px;"><div class="num" id="sumHours">0.0 hrs</div><div class="lbl">Total hours</div></div>
+          <div class="stat-box" style="flex:1;min-width:150px;"><div class="num" id="sumGross">$0.00</div><div class="lbl">Gross pay</div></div>
+          <div class="stat-box" style="flex:1;min-width:150px;"><div class="num" id="sumTax">$0.00</div><div class="lbl">Tax (<span id="taxPctLabel">0</span>%)</div></div>
+          <div class="stat-box" style="flex:1;min-width:150px;"><div class="num" id="sumNet">$0.00</div><div class="lbl">Net pay (take-home)</div></div>
+        </div>
+
+        <h3 style="margin-top:4px;">Breakdown by shift</h3>
+        <table class="simple" id="earningsTable">
+          <thead><tr><th>Date</th><th>Title</th><th>Rate</th><th>Hours</th><th>Gross</th><th>Tax</th><th>Net</th></tr></thead>
+          <tbody id="earningsBody"></tbody>
+        </table>
+
+        <h3 style="margin-top:22px;">Totals by hourly rate</h3>
+        <table class="simple" id="rateSummaryTable">
+          <thead><tr><th>Rate</th><th>Hours</th><th>Gross</th></tr></thead>
+          <tbody id="rateSummaryBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================== SETTINGS VIEW ===================== -->
+    <section class="view" id="view-settings">
+      <div class="tab-strip">
+        <button data-stab="general" class="active">General</button>
+        <button data-stab="rates">Hourly Rates</button>
+        <button data-stab="categories">Categories &amp; Colours</button>
+        <button data-stab="reminders">Reminders &amp; SMS</button>
+        <button data-stab="integrations">Connections</button>
+      </div>
+
+      <div class="card stab-panel" id="stab-general">
+        <h3 class="section-title">Business info</h3>
+        <div class="field-row">
+          <div class="field"><label>Business name</label><input type="text" id="setBusinessName"></div>
+          <div class="field"><label>Default tax rate (%)</label><input type="number" id="setTaxPercent" min="0" max="100" step="0.1"></div>
+        </div>
+        <p class="hint">Tax is applied as a flat manual percentage across earnings calculations.</p>
+        <button class="btn btn-small btn-primary" id="saveGeneralBtn">Save</button>
+      </div>
+
+      <div class="card stab-panel" id="stab-rates" style="display:none;">
+        <div class="flex-between"><h3 style="margin:0;">Hourly rates</h3><button class="btn btn-small btn-primary" id="addRateBtn">+ Add rate</button></div>
+        <p class="sub-note">Set up multiple pay rates (e.g. Weekday, Weekend, Overtime, Client A) and assign one to each shift.</p>
+        <table class="simple"><thead><tr><th>Name</th><th>Amount / hr</th><th></th></tr></thead><tbody id="ratesBody"></tbody></table>
+      </div>
+
+      <div class="card stab-panel" id="stab-categories" style="display:none;">
+        <div class="flex-between"><h3 style="margin:0;">Categories &amp; colours</h3><button class="btn btn-small btn-primary" id="addCategoryBtn">+ Add category</button></div>
+        <p class="sub-note">Colour-code shifts, appointments, and tasks so your calendar is easy to scan.</p>
+        <table class="simple"><thead><tr><th>Colour</th><th>Name</th><th></th></tr></thead><tbody id="categoriesBody"></tbody></table>
+      </div>
+
+      <div class="card stab-panel" id="stab-reminders" style="display:none;">
+        <h3 class="section-title">Browser notifications</h3>
+        <div class="checkbox-row"><input type="checkbox" id="setBrowserNotif"><label for="setBrowserNotif">Enable desktop/browser notifications</label></div>
+        <p class="hint">Works while Aether is open in a browser tab on this device.</p>
+
+        <h3 class="section-title">SMS reminders</h3>
+        <p class="sub-note">Real texts are sent by the server (Twilio credentials are configured once by whoever deployed Aether, as environment variables — not stored in the browser). Just set the number to text below.</p>
+        <div class="field"><label>Mobile number to text</label><input type="tel" id="setSmsTo" placeholder="+61400000000"></div>
+        <button class="btn btn-small btn-primary" id="saveSmsBtn">Save</button>
+      </div>
+
+      <div class="card stab-panel" id="stab-integrations" style="display:none;">
+        <h3 class="section-title">Subscribe from Apple Calendar / Outlook / Google Calendar</h3>
+        <p class="sub-note">Add this as a "calendar subscription" (not a one-time import) and it will refresh automatically on its own schedule — this is the standard way third-party apps sync with Apple Calendar, since Apple doesn't offer a public two-way API.</p>
+        <div class="code-box" id="feedUrlBox">loading…</div>
+        <div style="margin-top:8px;display:flex;gap:8px;">
+          <button class="btn btn-small" id="copyFeedBtn">Copy link</button>
+          <a class="btn btn-small" id="downloadIcsBtn" href="#" target="_blank">Download .ics now</a>
+        </div>
+        <p class="hint">Apple Calendar: File → New Calendar Subscription. Outlook: Add calendar → Subscribe from web. Google Calendar: Other calendars → From URL.</p>
+
+        <h3 class="section-title">Microsoft Teams / Outlook</h3>
+        <div class="integration-card">
+          <div class="top"><div class="name">Two-way Outlook calendar sync</div><span class="badge off" id="msBadge">Not connected</span></div>
+          <div class="desc">Events created in Aether are pushed to your Outlook calendar (visible in Teams); events added there are pulled back in roughly every 15 minutes.</div>
+          <div style="margin-top:10px;display:flex;gap:8px;">
+            <a class="btn btn-small btn-primary" id="msConnectBtn" href="#">Connect Microsoft</a>
+            <button class="btn btn-small btn-danger" id="msDisconnectBtn" style="display:none;">Disconnect</button>
+          </div>
+        </div>
+
+        <h3 class="section-title">Google Calendar</h3>
+        <div class="integration-card">
+          <div class="top"><div class="name">Two-way Google Calendar sync</div><span class="badge off" id="googleBadge">Not connected</span></div>
+          <div class="desc">Same as Outlook above, but for Google Calendar.</div>
+          <div style="margin-top:10px;display:flex;gap:8px;">
+            <a class="btn btn-small btn-primary" id="googleConnectBtn" href="#">Connect Google</a>
+            <button class="btn btn-small btn-danger" id="googleDisconnectBtn" style="display:none;">Disconnect</button>
+          </div>
+        </div>
+
+        <h3 class="section-title">Rostering app feed</h3>
+        <div class="integration-card">
+          <div class="top"><div class="name">Auto-import shifts from a rostering app</div><span class="badge off" id="rosterBadge">Not connected</span></div>
+          <div class="desc">Paste the published .ics feed URL from Deputy, When I Work, Humanity, RosterElf, etc. Aether polls it every 15 minutes and adds new shifts automatically.</div>
+          <div class="field" style="margin-top:10px;"><input type="url" id="rosterUrlInput" placeholder="https://your-roster-app.com/feed/xxxxx.ics"></div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-small btn-primary" id="rosterSaveBtn">Save &amp; sync now</button>
+            <button class="btn btn-small" id="rosterSyncBtn">Sync now</button>
+            <button class="btn btn-small btn-danger" id="rosterRemoveBtn">Remove</button>
+          </div>
+          <p class="hint" id="rosterLastSynced"></p>
+        </div>
+
+        <h3 class="section-title">Xero (accounting)</h3>
+        <p class="sub-note">Hnry has no public developer API, so direct sync isn't possible — Xero does support this. "Push to Xero" is also available from the Earnings tab for a specific date range.</p>
+        <div class="integration-card">
+          <div class="top"><div class="name">Push earnings summaries to Xero</div><span class="badge off" id="xeroBadge">Not connected</span></div>
+          <div class="desc">Creates a manual journal entry per period. Double-check the account codes in your deployment's environment variables match your chart of accounts.</div>
+          <div style="margin-top:10px;display:flex;gap:8px;">
+            <a class="btn btn-small btn-primary" id="xeroConnectBtn" href="#">Connect Xero</a>
+            <button class="btn btn-small btn-danger" id="xeroDisconnectBtn" style="display:none;">Disconnect</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== ACTIVITY LOG VIEW ===================== -->
+    <section class="view" id="view-log">
+      <div class="card">
+        <div class="flex-between"><h2 style="margin:0;">Activity Log</h2><button class="btn btn-small" id="clearLogBtn">Clear log</button></div>
+        <p class="sub-note">Reminders, real SMS sends, calendar sync, and connection events are recorded here.</p>
+        <div id="logList"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="foot">Aether</footer>
+</div>
+
+<!-- ===================== EVENT MODAL ===================== -->
+<div class="modal-backdrop" id="eventModalBackdrop">
+  <div class="modal">
+    <div class="modal-head"><h3 id="eventModalTitle">New Event</h3><button class="modal-close" id="eventModalClose">×</button></div>
+    <div class="field"><label>Title</label><input type="text" id="evTitle" placeholder="e.g. Café shift — morning"></div>
+    <div class="field-row">
+      <div class="field"><label>Category</label><select id="evCategory"></select></div>
+      <div class="field"><label>Importance</label>
+        <select id="evImportance"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Date</label><input type="date" id="evDate"></div>
+      <div class="field"><div class="checkbox-row" style="margin-top:28px;"><input type="checkbox" id="evAllDay"><label for="evAllDay">All day</label></div></div>
+    </div>
+    <div class="field-row" id="evTimeRow">
+      <div class="field"><label>Start time</label><input type="time" id="evStart" value="09:00"></div>
+      <div class="field"><label>End time</label><input type="time" id="evEnd" value="17:00"></div>
+    </div>
+    <div class="checkbox-row"><input type="checkbox" id="evIsShift"><label for="evIsShift">This is a paid shift (include in earnings)</label></div>
+    <div id="shiftFields" style="display:none;">
+      <div class="field-row">
+        <div class="field"><label>Hourly rate</label><select id="evRate"></select></div>
+        <div class="field"><label>Unpaid break (minutes)</label><input type="number" id="evBreak" value="0" min="0"></div>
+      </div>
+    </div>
+    <div class="field"><label>Repeats</label>
+      <select id="evFreq"><option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="biweekly">Every 2 weeks</option><option value="monthly">Monthly</option></select>
+    </div>
+    <div class="field-row" id="evRecurUntilRow" style="display:none;"><div class="field"><label>Repeat until (optional)</label><input type="date" id="evUntil"></div></div>
+    <div class="checkbox-row"><input type="checkbox" id="evReminderEnabled"><label for="evReminderEnabled">Send a reminder</label></div>
+    <div id="reminderFields" style="display:none;">
+      <div class="field-row"><div class="field"><label>Remind me before</label>
+        <select id="evReminderMinutes"><option value="10">10 minutes</option><option value="30">30 minutes</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="1440">1 day</option></select>
+      </div></div>
+      <div class="checkbox-row"><input type="checkbox" id="evRemindBrowser" checked><label for="evRemindBrowser">Browser notification</label></div>
+      <div class="checkbox-row"><input type="checkbox" id="evRemindSms"><label for="evRemindSms">SMS</label></div>
+    </div>
+    <div class="field"><label>Notes</label><textarea id="evNotes"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-danger" id="evDeleteBtn" style="display:none;margin-right:auto;">Delete</button>
+      <button class="btn" id="eventCancelBtn">Cancel</button>
+      <button class="btn btn-primary" id="eventSaveBtn">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== RATE MODAL ===================== -->
+<div class="modal-backdrop" id="rateModalBackdrop">
+  <div class="modal" style="max-width:380px;">
+    <div class="modal-head"><h3 id="rateModalTitle">Add rate</h3><button class="modal-close" id="rateModalClose">×</button></div>
+    <div class="field"><label>Rate name</label><input type="text" id="rateName" placeholder="e.g. Weekend rate"></div>
+    <div class="field"><label>Amount per hour ($)</label><input type="number" id="rateAmount" step="0.01" min="0"></div>
+    <div class="modal-actions"><button class="btn" id="rateCancelBtn">Cancel</button><button class="btn btn-primary" id="rateSaveBtn">Save</button></div>
+  </div>
+</div>
+
+<!-- ===================== CATEGORY MODAL ===================== -->
+<div class="modal-backdrop" id="categoryModalBackdrop">
+  <div class="modal" style="max-width:380px;">
+    <div class="modal-head"><h3 id="categoryModalTitle">Add category</h3><button class="modal-close" id="categoryModalClose">×</button></div>
+    <div class="field"><label>Name</label><input type="text" id="categoryName" placeholder="e.g. Shift"></div>
+    <div class="field"><label>Colour</label><div class="swatch-row" id="categorySwatches"></div><input type="color" id="categoryCustomColor" style="margin-top:8px;"></div>
+    <div class="modal-actions"><button class="btn" id="categoryCancelBtn">Cancel</button><button class="btn btn-primary" id="categorySaveBtn">Save</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const PALETTE = ["#C1694F","#6E8AA3","#8A9A5B","#C9A227","#8B6F8E","#B97A82","#5B7F91","#A2835A"];
+  let state = null;
+  let authToken = localStorage.getItem("aetherToken") || "";
+
+  /* ===================== API HELPER ===================== */
+  async function api(path, opts) {
+    opts = opts || {};
+    opts.headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
+    if (authToken) opts.headers.Authorization = "Bearer " + authToken;
+    const res = await fetch(path, opts);
+    if (res.status === 401) {
+      authToken = "";
+      localStorage.removeItem("aetherToken");
+      showLogin();
+      throw new Error("Session expired — please sign in again.");
+    }
+    if (!res.ok) {
+      let msg = "Request failed";
+      try { msg = (await res.json()).error || msg; } catch (e) {}
+      throw new Error(msg);
+    }
+    const ct = res.headers.get("content-type") || "";
+    return ct.includes("application/json") ? res.json() : res.text();
+  }
+
+  function showLogin(){ document.getElementById("loginScreen").style.display = "flex"; document.getElementById("app").style.display = "none"; }
+  function showApp(){ document.getElementById("loginScreen").style.display = "none"; document.getElementById("app").style.display = "flex"; }
+
+  document.getElementById("loginBtn").addEventListener("click", doLogin);
+  document.getElementById("loginPassword").addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
+  async function doLogin(){
+    const password = document.getElementById("loginPassword").value;
+    try {
+      const r = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
+      if (!r.ok) throw new Error("bad login");
+      const { token } = await r.json();
+      authToken = token;
+      localStorage.setItem("aetherToken", token);
+      document.getElementById("loginError").style.display = "none";
+      await boot();
+    } catch (e) {
+      document.getElementById("loginError").style.display = "block";
+    }
+  }
+  document.getElementById("logoutBtn").addEventListener("click", () => {
+    authToken = ""; localStorage.removeItem("aetherToken"); showLogin();
+  });
+
+  /* ===================== DATE / RECURRENCE HELPERS (client copy) ===================== */
+  function fmtYMD(d){ const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), day=String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${day}`; }
+  function parseYMD(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
+  function addDays(date,n){ const d=new Date(date); d.setDate(d.getDate()+n); return d; }
+  function addMonths(date,n){ const d=new Date(date); d.setMonth(d.getMonth()+n); return d; }
+  function daysBetween(a,b){ return Math.round((parseYMD(b)-parseYMD(a))/86400000); }
+  function monthDiffYMD(a,b){ const x=parseYMD(a),y=parseYMD(b); return (y.getFullYear()-x.getFullYear())*12+(y.getMonth()-x.getMonth()); }
+  const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  function timeToHours(t){ if(!t) return 0; const [h,m]=t.split(':').map(Number); return h+m/60; }
+
+  function isOccurrenceOnDate(ev, dateStr){
+    if(dateStr < ev.date) return false;
+    const rec = ev.recurrence || {freq:"none"};
+    if(rec.freq === "none" || !rec.freq) return ev.date === dateStr;
+    if(rec.until && dateStr > rec.until) return false;
+    const diff = daysBetween(ev.date, dateStr);
+    switch(rec.freq){
+      case "daily": return diff>=0 && (!rec.count || diff<rec.count);
+      case "weekly": return diff%7===0 && (!rec.count || diff/7<rec.count);
+      case "biweekly": return diff%14===0 && (!rec.count || diff/14<rec.count);
+      case "monthly": {
+        const start=parseYMD(ev.date), cur=parseYMD(dateStr);
+        if(cur.getDate()!==start.getDate()) return false;
+        const md=monthDiffYMD(ev.date,dateStr);
+        return md>=0 && (!rec.count || md<rec.count);
+      }
+      default: return ev.date===dateStr;
+    }
+  }
+  function occurrencesInRange(ev, startYMD, endYMD){
+    const out=[]; let cur = ev.date>startYMD ? parseYMD(ev.date) : parseYMD(startYMD); const end=parseYMD(endYMD); let guard=0;
+    while(cur<=end && guard<3000){ const ds=fmtYMD(cur); if(isOccurrenceOnDate(ev,ds)) out.push(ds); cur=addDays(cur,1); guard++; }
+    return out;
+  }
+  function categoryById(id){ return (state.categories||[]).find(c=>c.id===id) || {name:"Other", color:"#999"}; }
+  function rateById(id){ return (state.rates||[]).find(r=>r.id===id); }
+  function escapeHtml(s){ return (s||"").replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  /* ===================== VIEW SWITCHING ===================== */
+  document.querySelectorAll("nav.tabs button").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.remove("active"));
+      btn.classList.add("active");
+      document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
+      document.getElementById("view-"+btn.dataset.view).classList.add("active");
+      if(btn.dataset.view==="earnings") renderEarnings();
+      if(btn.dataset.view==="log") loadAndRenderLog();
+      if(btn.dataset.view==="settings") renderSettings();
+    });
+  });
+  document.querySelectorAll(".tab-strip button").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      document.querySelectorAll(".tab-strip button").forEach(b=>b.classList.remove("active"));
+      btn.classList.add("active");
+      document.querySelectorAll(".stab-panel").forEach(p=>p.style.display="none");
+      document.getElementById("stab-"+btn.dataset.stab).style.display="block";
+    });
+  });
+
+  /* ===================== CALENDAR RENDER ===================== */
+  let calCursor = new Date(); calCursor.setDate(1);
+  let selectedDate = fmtYMD(new Date());
+
+  function renderCalendar(){
+    document.getElementById("monthLabel").textContent = MONTH_NAMES[calCursor.getMonth()] + " " + calCursor.getFullYear();
+    const body = document.getElementById("calBody"); body.innerHTML = "";
+    const firstOfMonth = new Date(calCursor);
+    const startGrid = addDays(firstOfMonth, -firstOfMonth.getDay());
+    const todayStr = fmtYMD(new Date());
+    let cur = new Date(startGrid);
+    for(let week=0; week<6; week++){
+      const tr = document.createElement("tr");
+      for(let d=0; d<7; d++){
+        const ds = fmtYMD(cur);
+        const td = document.createElement("td");
+        if(cur.getMonth()!==calCursor.getMonth()) td.classList.add("other-month");
+        if(ds===todayStr) td.classList.add("today");
+        if(ds===selectedDate) td.classList.add("selected");
+        const numDiv = document.createElement("div");
+        numDiv.className = "day-num" + (ds===todayStr?" today-num":"");
+        numDiv.textContent = cur.getDate();
+        td.appendChild(numDiv);
+        const dayEvents = eventsOnDate(ds).sort((a,b)=>(a.allDay?-1:1)-(b.allDay?-1:1) || (a.startTime||"").localeCompare(b.startTime||""));
+        dayEvents.slice(0,3).forEach(ev=>{
+          const cat = categoryById(ev.categoryId);
+          const pill = document.createElement("div");
+          pill.className = "pill"; pill.style.background = cat.color;
+          pill.innerHTML = (ev.importance==='high' ? '<span class="imp">&#9888;</span>' : '') + escapeHtml(ev.allDay ? ev.title : (ev.startTime? ev.startTime+" "+ev.title : ev.title));
+          pill.title = ev.title;
+          pill.addEventListener("click",(e)=>{ e.stopPropagation(); openEventModal(ev, ds); });
+          td.appendChild(pill);
+        });
+        if(dayEvents.length>3){ const more=document.createElement("div"); more.className="more-link"; more.textContent="+"+(dayEvents.length-3)+" more"; td.appendChild(more); }
+        td.addEventListener("click", ()=>{ selectedDate=ds; renderCalendar(); renderAgenda(); });
+        tr.appendChild(td);
+        cur = addDays(cur,1);
+      }
+      body.appendChild(tr);
+      if(cur.getMonth()!==calCursor.getMonth() && week>=4) break;
+    }
+  }
+  function eventsOnDate(ds){ return (state.events||[]).filter(ev=>isOccurrenceOnDate(ev,ds)); }
+
+  document.getElementById("prevMonth").addEventListener("click", ()=>{ calCursor=addMonths(calCursor,-1); renderCalendar(); });
+  document.getElementById("nextMonth").addEventListener("click", ()=>{ calCursor=addMonths(calCursor,1); renderCalendar(); });
+  document.getElementById("todayBtn").addEventListener("click", ()=>{ calCursor=new Date(); calCursor.setDate(1); selectedDate=fmtYMD(new Date()); renderCalendar(); renderAgenda(); });
+
+  /* ===================== AGENDA ===================== */
+  function shiftHours(ev){
+    if(ev.allDay) return 0;
+    let h = timeToHours(ev.endTime) - timeToHours(ev.startTime);
+    if(h<0) h+=24;
+    h -= (ev.breakMinutes||0)/60;
+    return Math.max(h,0);
+  }
+  function sumShiftsInRange(startYMD,endYMD){
+    let totalHours=0, totalGross=0;
+    (state.events||[]).filter(e=>e.isShift).forEach(ev=>{
+      occurrencesInRange(ev,startYMD,endYMD).forEach(()=>{
+        const r=rateById(ev.rateId); const hrs=shiftHours(ev);
+        totalHours+=hrs; totalGross += hrs*(r?r.amount:0);
+      });
+    });
+    return {totalHours, totalGross};
+  }
+  function renderAgenda(){
+    const todayStr = fmtYMD(new Date());
+    document.getElementById("agendaTitle").textContent = (selectedDate===todayStr?"Today's Schedule":"Schedule — "+selectedDate);
+    const list = document.getElementById("agendaList");
+    const evs = eventsOnDate(selectedDate).sort((a,b)=>(a.startTime||"").localeCompare(b.startTime||""));
+    list.innerHTML = "";
+    if(evs.length===0){ list.innerHTML='<div class="empty-note">Nothing scheduled. Click "+ New Event" to add one.</div>'; }
+    evs.forEach(ev=>{
+      const cat = categoryById(ev.categoryId);
+      const div = document.createElement("div");
+      div.className = "agenda-item imp-"+ev.importance;
+      div.style.borderLeftColor = cat.color;
+      let payInfo = "";
+      if(ev.isShift){ const r=rateById(ev.rateId); const hrs=shiftHours(ev); if(r) payInfo=` · ${hrs.toFixed(2)} hrs @ $${r.amount.toFixed(2)}/hr = $${(hrs*r.amount).toFixed(2)}`; }
+      div.innerHTML = `<div class="title"><span class="imp-dot"></span>${escapeHtml(ev.title)}</div>
+        <div class="meta">${ev.allDay?"All day":(ev.startTime+" – "+ev.endTime)} · ${escapeHtml(cat.name)}${payInfo}</div>`;
+      const actions = document.createElement("div"); actions.className="row-actions";
+      const editBtn = document.createElement("button"); editBtn.className="btn btn-small"; editBtn.textContent="Edit";
+      editBtn.addEventListener("click", ()=>openEventModal(ev, selectedDate));
+      actions.appendChild(editBtn); div.appendChild(actions);
+      list.appendChild(div);
+    });
+    const now = new Date();
+    const weekStart = addDays(now, -now.getDay());
+    const {totalHours, totalGross} = sumShiftsInRange(fmtYMD(weekStart), fmtYMD(now));
+    const tax = totalGross*((state.taxPercent||0)/100);
+    document.getElementById("weekHours").textContent = totalHours.toFixed(1)+" hrs";
+    document.getElementById("weekNet").textContent = "$"+(totalGross-tax).toFixed(2);
+  }
+
+  /* ===================== EARNINGS ===================== */
+  document.getElementById("rangePreset").addEventListener("change", (e)=>{
+    const custom = e.target.value==="custom";
+    document.getElementById("rangeStart").style.display = custom?"inline-block":"none";
+    document.getElementById("rangeEnd").style.display = custom?"inline-block":"none";
+  });
+  document.getElementById("applyRange").addEventListener("click", renderEarnings);
+
+  function getCurrentRange(){
+    const preset = document.getElementById("rangePreset").value; const now=new Date();
+    if(preset==="week"){ const start=addDays(now,-now.getDay()); return {start:fmtYMD(start), end:fmtYMD(addDays(start,6))}; }
+    if(preset==="month"){ const start=new Date(now.getFullYear(),now.getMonth(),1); const end=new Date(now.getFullYear(),now.getMonth()+1,0); return {start:fmtYMD(start), end:fmtYMD(end)}; }
+    if(preset==="lastmonth"){ const start=new Date(now.getFullYear(),now.getMonth()-1,1); const end=new Date(now.getFullYear(),now.getMonth(),0); return {start:fmtYMD(start), end:fmtYMD(end)}; }
+    const s = document.getElementById("rangeStart").value || fmtYMD(now);
+    const e = document.getElementById("rangeEnd").value || fmtYMD(now);
+    return {start:s, end:e};
+  }
+
+  function renderEarnings(){
+    const {start,end} = getCurrentRange();
+    document.getElementById("taxPctLabel").textContent = state.taxPercent;
+    const rows = [];
+    (state.events||[]).filter(e=>e.isShift).forEach(ev=>{
+      occurrencesInRange(ev,start,end).forEach(ds=>{
+        const r = rateById(ev.rateId); const hrs = shiftHours(ev);
+        const gross = hrs*(r?r.amount:0); const tax = gross*(state.taxPercent/100);
+        rows.push({date:ds, title:ev.title, rateName:r?r.name:"—", hours:hrs, gross, tax, net:gross-tax});
+      });
+    });
+    rows.sort((a,b)=>a.date.localeCompare(b.date));
+    const tbody = document.getElementById("earningsBody"); tbody.innerHTML = "";
+    let sumHours=0,sumGross=0,sumTax=0,sumNet=0;
+    rows.forEach(r=>{
+      sumHours+=r.hours; sumGross+=r.gross; sumTax+=r.tax; sumNet+=r.net;
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${r.date}</td><td>${escapeHtml(r.title)}</td><td>${escapeHtml(r.rateName)}</td><td>${r.hours.toFixed(2)}</td><td>$${r.gross.toFixed(2)}</td><td>$${r.tax.toFixed(2)}</td><td>$${r.net.toFixed(2)}</td>`;
+      tbody.appendChild(tr);
+    });
+    if(rows.length===0) tbody.innerHTML = '<tr><td colspan="7" class="muted">No shifts in this range.</td></tr>';
+    document.getElementById("sumHours").textContent = sumHours.toFixed(1)+" hrs";
+    document.getElementById("sumGross").textContent = "$"+sumGross.toFixed(2);
+    document.getElementById("sumTax").textContent = "$"+sumTax.toFixed(2);
+    document.getElementById("sumNet").textContent = "$"+sumNet.toFixed(2);
+    const byRate = {};
+    rows.forEach(r=>{ if(!byRate[r.rateName]) byRate[r.rateName]={hours:0,gross:0}; byRate[r.rateName].hours+=r.hours; byRate[r.rateName].gross+=r.gross; });
+    const rsBody = document.getElementById("rateSummaryBody"); rsBody.innerHTML = "";
+    Object.keys(byRate).forEach(name=>{
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${escapeHtml(name)}</td><td>${byRate[name].hours.toFixed(2)}</td><td>$${byRate[name].gross.toFixed(2)}</td>`;
+      rsBody.appendChild(tr);
+    });
+    if(Object.keys(byRate).length===0) rsBody.innerHTML = '<tr><td colspan="3" class="muted">—</td></tr>';
+    window._earningsRowsCache = rows; window._earningsRange = {start,end,sumHours,sumGross,sumTax,sumNet};
+  }
+
+  function downloadBlob(filename, content, mime){
+    const blob = new Blob([content], {type:mime});
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+  }
+  function csvEscape(s){ s=String(s||""); if(s.includes(",")||s.includes('"')) return '"'+s.replace(/"/g,'""')+'"'; return s; }
+  document.getElementById("exportCsvBtn").addEventListener("click", ()=>{
+    const rows = window._earningsRowsCache || [];
+    let csv = "Date,Title,Rate,Hours,Gross,Tax,Net\n";
+    rows.forEach(r=>{ csv += [r.date, csvEscape(r.title), csvEscape(r.rateName), r.hours.toFixed(2), r.gross.toFixed(2), r.tax.toFixed(2), r.net.toFixed(2)].join(",")+"\n"; });
+    downloadBlob(`${state.businessName||"Aether"}-earnings.csv`, csv, "text/csv");
+  });
+  document.getElementById("pushXeroBtn").addEventListener("click", async ()=>{
+    const r = window._earningsRange;
+    if(!r){ alert("Apply a range first."); return; }
+    try{
+      const res = await api("/api/integrations/xero/push-earnings", {method:"POST", body: JSON.stringify({start:r.start, end:r.end})});
+      alert(`Pushed to Xero: $${res.totalGross.toFixed(2)} gross for ${r.start} to ${r.end}.`);
+      loadAndRenderLog();
+    }catch(e){ alert("Xero push failed: " + e.message + "\n\n(Have you connected Xero in Settings → Connections?)"); }
+  });
+
+  /* ===================== SETTINGS ===================== */
+  function renderSettings(){
+    document.getElementById("setBusinessName").value = state.businessName;
+    document.getElementById("setTaxPercent").value = state.taxPercent;
+    document.getElementById("setSmsTo").value = state.smsToNumber || "";
+    document.getElementById("setBrowserNotif").checked = localStorage.getItem("aetherBrowserNotif")==="1";
+    renderRatesTable();
+    renderCategoriesTable();
+    renderIntegrations();
+  }
+  document.getElementById("saveGeneralBtn").addEventListener("click", async ()=>{
+    const businessName = document.getElementById("setBusinessName").value || "Aether";
+    const taxPercent = parseFloat(document.getElementById("setTaxPercent").value)||0;
+    await api("/api/settings", {method:"PUT", body: JSON.stringify({businessName, taxPercent})});
+    document.getElementById("brandName").textContent = businessName;
+    await loadState(); renderCalendar(); renderAgenda();
+  });
+  document.getElementById("saveSmsBtn").addEventListener("click", async ()=>{
+    const smsToNumber = document.getElementById("setSmsTo").value;
+    await api("/api/settings", {method:"PUT", body: JSON.stringify({smsToNumber})});
+    await loadState();
+  });
+  document.getElementById("setBrowserNotif").addEventListener("change", (e)=>{
+    localStorage.setItem("aetherBrowserNotif", e.target.checked ? "1":"0");
+    if(e.target.checked && "Notification" in window && Notification.permission==="default") Notification.requestPermission();
+  });
+
+  function renderRatesTable(){
+    const tbody = document.getElementById("ratesBody"); tbody.innerHTML = "";
+    (state.rates||[]).forEach(r=>{
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${escapeHtml(r.name)}</td><td>$${r.amount.toFixed(2)}</td><td></td>`;
+      const actionsTd = tr.lastElementChild;
+      const editBtn = document.createElement("button"); editBtn.className="btn btn-small"; editBtn.textContent="Edit";
+      editBtn.addEventListener("click", ()=>openRateModal(r));
+      const delBtn = document.createElement("button"); delBtn.className="btn btn-small btn-danger"; delBtn.textContent="Delete"; delBtn.style.marginLeft="6px";
+      delBtn.addEventListener("click", async ()=>{ if(confirm("Delete this rate?")){ await api("/api/rates/"+r.id, {method:"DELETE"}); await loadState(); renderRatesTable(); populateRateSelect(); } });
+      actionsTd.appendChild(editBtn); actionsTd.appendChild(delBtn);
+      tbody.appendChild(tr);
+    });
+    if((state.rates||[]).length===0) tbody.innerHTML = '<tr><td colspan="3" class="muted">No rates yet.</td></tr>';
+  }
+  let editingRateId = null;
+  function openRateModal(rate){
+    editingRateId = rate ? rate.id : null;
+    document.getElementById("rateModalTitle").textContent = rate?"Edit rate":"Add rate";
+    document.getElementById("rateName").value = rate?rate.name:"";
+    document.getElementById("rateAmount").value = rate?rate.amount:"";
+    document.getElementById("rateModalBackdrop").classList.add("open");
+  }
+  document.getElementById("addRateBtn").addEventListener("click", ()=>openRateModal(null));
+  document.getElementById("rateModalClose").addEventListener("click", ()=>document.getElementById("rateModalBackdrop").classList.remove("open"));
+  document.getElementById("rateCancelBtn").addEventListener("click", ()=>document.getElementById("rateModalBackdrop").classList.remove("open"));
+  document.getElementById("rateSaveBtn").addEventListener("click", async ()=>{
+    const name = document.getElementById("rateName").value.trim();
+    const amount = parseFloat(document.getElementById("rateAmount").value);
+    if(!name || isNaN(amount)){ alert("Please enter a name and valid amount."); return; }
+    if(editingRateId) await api("/api/rates/"+editingRateId, {method:"PUT", body: JSON.stringify({name,amount})});
+    else await api("/api/rates", {method:"POST", body: JSON.stringify({name,amount})});
+    await loadState();
+    document.getElementById("rateModalBackdrop").classList.remove("open");
+    renderRatesTable(); populateRateSelect();
+  });
+
+  function renderCategoriesTable(){
+    const tbody = document.getElementById("categoriesBody"); tbody.innerHTML = "";
+    (state.categories||[]).forEach(c=>{
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td><span style="display:inline-block;width:18px;height:18px;border-radius:50%;background:${c.color}"></span></td><td>${escapeHtml(c.name)}</td><td></td>`;
+      const actionsTd = tr.lastElementChild;
+      const editBtn = document.createElement("button"); editBtn.className="btn btn-small"; editBtn.textContent="Edit";
+      editBtn.addEventListener("click", ()=>openCategoryModal(c));
+      const delBtn = document.createElement("button"); delBtn.className="btn btn-small btn-danger"; delBtn.textContent="Delete"; delBtn.style.marginLeft="6px";
+      delBtn.addEventListener("click", async ()=>{ if(confirm("Delete this category?")){ await api("/api/categories/"+c.id, {method:"DELETE"}); await loadState(); renderCategoriesTable(); populateCategorySelect(); } });
+      actionsTd.appendChild(editBtn); actionsTd.appendChild(delBtn);
+      tbody.appendChild(tr);
+    });
+  }
+  let editingCategoryId = null;
+  function openCategoryModal(cat){
+    editingCategoryId = cat?cat.id:null;
+    document.getElementById("categoryModalTitle").textContent = cat?"Edit category":"Add category";
+    document.getElementById("categoryName").value = cat?cat.name:"";
+    const swatchRow = document.getElementById("categorySwatches"); swatchRow.innerHTML = "";
+    let selectedColor = cat?cat.color:PALETTE[0];
+    PALETTE.forEach(color=>{
+      const sw = document.createElement("div");
+      sw.className = "swatch"+(color===selectedColor?" sel":"");
+      sw.style.background = color;
+      sw.addEventListener("click", ()=>{
+        swatchRow.querySelectorAll(".swatch").forEach(s=>s.classList.remove("sel"));
+        sw.classList.add("sel");
+        document.getElementById("categoryCustomColor").value = color;
+        document.getElementById("categoryModalBackdrop").dataset.color = color;
+      });
+      swatchRow.appendChild(sw);
+    });
+    document.getElementById("categoryCustomColor").value = selectedColor;
+    document.getElementById("categoryModalBackdrop").dataset.color = selectedColor;
+    document.getElementById("categoryModalBackdrop").classList.add("open");
+  }
+  document.getElementById("categoryCustomColor").addEventListener("input", (e)=>{
+    document.getElementById("categoryModalBackdrop").dataset.color = e.target.value;
+    document.querySelectorAll("#categorySwatches .swatch").forEach(s=>s.classList.remove("sel"));
+  });
+  document.getElementById("addCategoryBtn").addEventListener("click", ()=>openCategoryModal(null));
+  document.getElementById("categoryModalClose").addEventListener("click", ()=>document.getElementById("categoryModalBackdrop").classList.remove("open"));
+  document.getElementById("categoryCancelBtn").addEventListener("click", ()=>document.getElementById("categoryModalBackdrop").classList.remove("open"));
+  document.getElementById("categorySaveBtn").addEventListener("click", async ()=>{
+    const name = document.getElementById("categoryName").value.trim();
+    const color = document.getElementById("categoryModalBackdrop").dataset.color || PALETTE[0];
+    if(!name){ alert("Please enter a name."); return; }
+    if(editingCategoryId) await api("/api/categories/"+editingCategoryId, {method:"PUT", body: JSON.stringify({name,color})});
+    else await api("/api/categories", {method:"POST", body: JSON.stringify({name,color})});
+    await loadState();
+    document.getElementById("categoryModalBackdrop").classList.remove("open");
+    renderCategoriesTable(); populateCategorySelect(); renderCalendar(); renderAgenda();
+  });
+
+  /* ===================== INTEGRATIONS ===================== */
+  function renderIntegrations(){
+    document.getElementById("feedUrlBox").textContent = state.calendarFeedUrl || "";
+    document.getElementById("downloadIcsBtn").href = state.calendarFeedUrl || "#";
+
+    const ms = state.integrations.microsoft || {connected:false};
+    document.getElementById("msBadge").textContent = ms.connected ? "Connected: "+ms.accountLabel : "Not connected";
+    document.getElementById("msBadge").className = "badge " + (ms.connected?"on":"off");
+    document.getElementById("msConnectBtn").href = "/api/integrations/microsoft/login?token="+encodeURIComponent(authToken);
+    document.getElementById("msConnectBtn").style.display = ms.connected?"none":"inline-flex";
+    document.getElementById("msDisconnectBtn").style.display = ms.connected?"inline-flex":"none";
+
+    const gg = state.integrations.google || {connected:false};
+    document.getElementById("googleBadge").textContent = gg.connected ? "Connected: "+gg.accountLabel : "Not connected";
+    document.getElementById("googleBadge").className = "badge " + (gg.connected?"on":"off");
+    document.getElementById("googleConnectBtn").href = "/api/integrations/google/login?token="+encodeURIComponent(authToken);
+    document.getElementById("googleConnectBtn").style.display = gg.connected?"none":"inline-flex";
+    document.getElementById("googleDisconnectBtn").style.display = gg.connected?"inline-flex":"none";
+
+    const xr = state.integrations.xero || {connected:false};
+    document.getElementById("xeroBadge").textContent = xr.connected ? "Connected: "+xr.accountLabel : "Not connected";
+    document.getElementById("xeroBadge").className = "badge " + (xr.connected?"on":"off");
+    document.getElementById("xeroConnectBtn").href = "/api/integrations/xero/login?token="+encodeURIComponent(authToken);
+    document.getElementById("xeroConnectBtn").style.display = xr.connected?"none":"inline-flex";
+    document.getElementById("xeroDisconnectBtn").style.display = xr.connected?"inline-flex":"none";
+
+    const roster = state.roster || {icsUrl:""};
+    document.getElementById("rosterUrlInput").value = roster.icsUrl || "";
+    document.getElementById("rosterBadge").textContent = roster.icsUrl ? "Connected" : "Not connected";
+    document.getElementById("rosterBadge").className = "badge " + (roster.icsUrl?"on":"off");
+    document.getElementById("rosterLastSynced").textContent = roster.lastSynced ? "Last synced: " + new Date(roster.lastSynced).toLocaleString() : "Never synced yet.";
+  }
+  document.getElementById("copyFeedBtn").addEventListener("click", ()=>{
+    navigator.clipboard.writeText(state.calendarFeedUrl || "").then(()=>alert("Copied!"));
+  });
+  document.getElementById("msDisconnectBtn").addEventListener("click", async ()=>{ await api("/api/integrations/microsoft/disconnect",{method:"POST"}); await loadState(); renderIntegrations(); });
+  document.getElementById("googleDisconnectBtn").addEventListener("click", async ()=>{ await api("/api/integrations/google/disconnect",{method:"POST"}); await loadState(); renderIntegrations(); });
+  document.getElementById("xeroDisconnectBtn").addEventListener("click", async ()=>{ await api("/api/integrations/xero/disconnect",{method:"POST"}); await loadState(); renderIntegrations(); });
+  document.getElementById("rosterSaveBtn").addEventListener("click", async ()=>{
+    const icsUrl = document.getElementById("rosterUrlInput").value.trim();
+    if(!icsUrl){ alert("Paste a feed URL first."); return; }
+    const res = await api("/api/integrations/roster", {method:"POST", body: JSON.stringify({icsUrl})});
+    await loadState(); renderIntegrations();
+    alert(`Synced: ${res.created||0} new shift(s), ${res.updated||0} updated.`);
+  });
+  document.getElementById("rosterSyncBtn").addEventListener("click", async ()=>{
+    const res = await api("/api/integrations/roster/sync-now", {method:"POST"});
+    await loadState(); renderCalendar(); renderAgenda(); renderIntegrations();
+    alert(`Synced: ${res.created||0} new shift(s), ${res.updated||0} updated.`);
+  });
+  document.getElementById("rosterRemoveBtn").addEventListener("click", async ()=>{
+    await api("/api/integrations/roster", {method:"DELETE"});
+    await loadState(); renderIntegrations();
+  });
+
+  /* ===================== EVENT MODAL ===================== */
+  let editingEventId = null;
+  function populateCategorySelect(){
+    const sel = document.getElementById("evCategory"); sel.innerHTML = "";
+    (state.categories||[]).forEach(c=>{ const opt=document.createElement("option"); opt.value=c.id; opt.textContent=c.name; sel.appendChild(opt); });
+  }
+  function populateRateSelect(){
+    const sel = document.getElementById("evRate"); sel.innerHTML = "";
+    (state.rates||[]).forEach(r=>{ const opt=document.createElement("option"); opt.value=r.id; opt.textContent=`${r.name} ($${r.amount.toFixed(2)}/hr)`; sel.appendChild(opt); });
+  }
+  function openEventModal(ev, dateStr){
+    editingEventId = ev ? ev.id : null;
+    document.getElementById("eventModalTitle").textContent = ev?"Edit Event":"New Event";
+    document.getElementById("evTitle").value = ev?ev.title:"";
+    document.getElementById("evCategory").value = ev?ev.categoryId:(state.categories[0]?state.categories[0].id:"");
+    document.getElementById("evImportance").value = ev?ev.importance:"medium";
+    document.getElementById("evDate").value = ev?ev.date:(dateStr||selectedDate);
+    document.getElementById("evAllDay").checked = ev?!!ev.allDay:false;
+    document.getElementById("evStart").value = ev?ev.startTime:"09:00";
+    document.getElementById("evEnd").value = ev?ev.endTime:"17:00";
+    document.getElementById("evIsShift").checked = ev?!!ev.isShift:false;
+    document.getElementById("evRate").value = ev && ev.rateId ? ev.rateId : (state.rates[0]?state.rates[0].id:"");
+    document.getElementById("evBreak").value = ev?(ev.breakMinutes||0):0;
+    document.getElementById("evFreq").value = ev && ev.recurrence ? ev.recurrence.freq : "none";
+    document.getElementById("evUntil").value = ev && ev.recurrence ? (ev.recurrence.until||"") : "";
+    document.getElementById("evReminderEnabled").checked = ev?!!ev.reminder.enabled:false;
+    document.getElementById("evReminderMinutes").value = ev?ev.reminder.minutesBefore:60;
+    document.getElementById("evRemindBrowser").checked = ev?!!ev.reminder.browser:true;
+    document.getElementById("evRemindSms").checked = ev?!!ev.reminder.sms:false;
+    document.getElementById("evNotes").value = ev?(ev.notes||""):"";
+    toggleShiftFields(); toggleAllDayFields(); toggleRecurFields(); toggleReminderFields();
+    document.getElementById("evDeleteBtn").style.display = ev?"inline-flex":"none";
+    document.getElementById("eventModalBackdrop").classList.add("open");
+  }
+  function toggleShiftFields(){ document.getElementById("shiftFields").style.display = document.getElementById("evIsShift").checked?"block":"none"; }
+  function toggleAllDayFields(){ document.getElementById("evTimeRow").style.display = document.getElementById("evAllDay").checked?"none":"flex"; }
+  function toggleRecurFields(){ document.getElementById("evRecurUntilRow").style.display = document.getElementById("evFreq").value==="none"?"none":"flex"; }
+  function toggleReminderFields(){ document.getElementById("reminderFields").style.display = document.getElementById("evReminderEnabled").checked?"block":"none"; }
+  document.getElementById("evIsShift").addEventListener("change", toggleShiftFields);
+  document.getElementById("evAllDay").addEventListener("change", toggleAllDayFields);
+  document.getElementById("evFreq").addEventListener("change", toggleRecurFields);
+  document.getElementById("evReminderEnabled").addEventListener("change", toggleReminderFields);
+  document.getElementById("newEventBtn").addEventListener("click", ()=>openEventModal(null, selectedDate));
+  document.getElementById("eventModalClose").addEventListener("click", closeEventModal);
+  document.getElementById("eventCancelBtn").addEventListener("click", closeEventModal);
+  function closeEventModal(){ document.getElementById("eventModalBackdrop").classList.remove("open"); }
+
+  document.getElementById("eventSaveBtn").addEventListener("click", async ()=>{
+    const title = document.getElementById("evTitle").value.trim();
+    if(!title){ alert("Please give the event a title."); return; }
+    const allDay = document.getElementById("evAllDay").checked;
+    const payload = {
+      title,
+      categoryId: document.getElementById("evCategory").value,
+      importance: document.getElementById("evImportance").value,
+      date: document.getElementById("evDate").value,
+      allDay,
+      startTime: allDay?"":document.getElementById("evStart").value,
+      endTime: allDay?"":document.getElementById("evEnd").value,
+      isShift: document.getElementById("evIsShift").checked,
+      rateId: document.getElementById("evRate").value,
+      breakMinutes: parseInt(document.getElementById("evBreak").value,10)||0,
+      recurrence: { freq: document.getElementById("evFreq").value, until: document.getElementById("evUntil").value || "", count: null },
+      reminder: {
+        enabled: document.getElementById("evReminderEnabled").checked,
+        minutesBefore: parseInt(document.getElementById("evReminderMinutes").value,10),
+        browser: document.getElementById("evRemindBrowser").checked,
+        sms: document.getElementById("evRemindSms").checked
+      },
+      notes: document.getElementById("evNotes").value
+    };
+    if(!payload.date){ alert("Please choose a date."); return; }
+    try{
+      if(editingEventId) await api("/api/events/"+editingEventId, {method:"PUT", body: JSON.stringify(payload)});
+      else await api("/api/events", {method:"POST", body: JSON.stringify(payload)});
+      await loadState();
+      closeEventModal(); renderCalendar(); renderAgenda();
+    }catch(e){ alert("Could not save: "+e.message); }
+  });
+  document.getElementById("evDeleteBtn").addEventListener("click", async ()=>{
+    if(!editingEventId) return;
+    if(confirm("Delete this event? If it repeats, the whole series will be removed.")){
+      await api("/api/events/"+editingEventId, {method:"DELETE"});
+      await loadState();
+      closeEventModal(); renderCalendar(); renderAgenda();
+    }
+  });
+
+  /* ===================== ACTIVITY LOG ===================== */
+  async function loadAndRenderLog(){
+    const items = await api("/api/log");
+    const list = document.getElementById("logList"); list.innerHTML = "";
+    if(items.length===0){ list.innerHTML = '<div class="empty-note">No activity yet.</div>'; return; }
+    items.forEach(item=>{
+      const div = document.createElement("div"); div.className = "log-item";
+      div.innerHTML = `<div class="t">${new Date(item.created_at).toLocaleString()}</div>${escapeHtml(item.message)}`;
+      list.appendChild(div);
+    });
+  }
+  document.getElementById("clearLogBtn").addEventListener("click", async ()=>{
+    if(confirm("Clear the activity log?")){ await api("/api/log", {method:"DELETE"}); loadAndRenderLog(); }
+  });
+
+  /* ===================== CLIENT-SIDE REMINDER POPUPS (browser tab open) ===================== */
+  const shownReminders = new Set();
+  function checkClientReminders(){
+    if(localStorage.getItem("aetherBrowserNotif")!=="1") return;
+    if(!("Notification" in window) || Notification.permission!=="granted") return;
+    const now = new Date(); const soon = addDays(now,2);
+    (state.events||[]).filter(e=>e.reminder && e.reminder.enabled && e.reminder.browser && !e.allDay).forEach(ev=>{
+      occurrencesInRange(ev, fmtYMD(now), fmtYMD(soon)).forEach(ds=>{
+        const key = ev.id+"_"+ds; if(shownReminders.has(key)) return;
+        const [h,m] = (ev.startTime||"00:00").split(":").map(Number);
+        const startDT = parseYMD(ds); startDT.setHours(h,m,0,0);
+        const triggerTime = new Date(startDT.getTime() - ev.reminder.minutesBefore*60000);
+        if(now>=triggerTime && now<startDT){
+          new Notification("Aether reminder: "+ev.title, {body:`Starts ${startDT.toLocaleString()}`});
+          shownReminders.add(key);
+        }
+      });
+    });
+  }
+  setInterval(checkClientReminders, 30000);
+
+  /* ===================== BOOT ===================== */
+  async function loadState(){ state = await api("/api/state"); }
+
+  async function boot(){
+    try{
+      await loadState();
+      document.getElementById("brandName").textContent = state.businessName || "Aether";
+      populateCategorySelect(); populateRateSelect();
+      renderCalendar(); renderAgenda(); renderEarnings(); renderSettings();
+      showApp();
+      checkClientReminders();
+    }catch(e){
+      showLogin();
+    }
+  }
+
+  if(authToken) boot(); else showLogin();
+
+  // After an OAuth redirect back (?connected=microsoft etc.) refresh state & show a hint.
+  const params = new URLSearchParams(location.search);
+  if(params.get("connected")){
+    history.replaceState({}, "", location.pathname);
+    window.addEventListener("DOMContentLoaded", ()=>{ /* boot() above already reloads state */ });
+  }
+})();
+</script>
+</body>
+</html>
