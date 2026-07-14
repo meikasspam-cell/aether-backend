@@ -30,7 +30,7 @@ app.use("/feed", feedRoutes); // secret-keyed .ics subscription feed — see rou
 app.use("/api/integrations", integrationsRoutes);
 
 // Everything else under /api requires a valid session
-app.use("/api/state", requireAuth, stateRoutes);
+app.use("/api", requireAuth, stateRoutes);
 app.use("/api/rates", requireAuth, ratesRoutes);
 app.use("/api/categories", requireAuth, categoriesRoutes);
 app.use("/api/events", requireAuth, eventsRoutes);
