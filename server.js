@@ -44,10 +44,25 @@ app.get("*", (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
+const fs = require("fs");
+const pool = require("./db/pool");
 const { seedDefaults } = require("./utils/seed");
 
-seedDefaults()
-  .catch(e => console.error("[seed] failed (has db/schema.sql been applied? run `npm run migrate`):", e.message))
+// Render's free plan has no Shell/SSH access, so `npm run migrate` isn't
+// reachable there. Instead, apply the schema automatically on every boot —
+// db/schema.sql is entirely IF-NOT-EXISTS/ON-CONFLICT-safe, so running it
+// repeatedly is harmless. (npm run migrate still works too, for anyone
+// deploying somewhere that does have shell access.)
+async function ensureSchema() {
+  const sql = fs.readFileSync(path.join(__dirname, "db", "schema.sql"), "utf8");
+  await pool.query(sql);
+  console.log("[schema] Verified/applied db/schema.sql.");
+}
+
+ensureSchema()
+  .catch(e => console.error("[schema] Failed to apply schema — check DATABASE_URL is set correctly:", e.message))
+  .then(() => seedDefaults())
+  .catch(e => console.error("[seed] failed:", e.message))
   .finally(() => {
     app.listen(PORT, () => {
       console.log(`Aether backend listening on port ${PORT}`);
@@ -60,4 +75,4 @@ cron.schedule("* * * * *", () => require("./jobs/reminderChecker").run().catch(e
 // Rostering .ics feed poll: every 15 minutes
 cron.schedule("*/15 * * * *", () => require("./jobs/rosterPoller").run().catch(e => console.error("[cron:roster]", e.message)));
 // Pull from connected Microsoft/Google calendars: every 15 minutes
-cron.schedule("*/15 * * * *", () => require("./jobs/calendarPull").run().catch(e => console.error("[cron:calendarPull]", e.message)));
+cron.schedule("*/15 * * * *", () => require("./jobs/calendarPull").run().catch(e => console.error("[cron:calendarPull]", e.message)));rr
