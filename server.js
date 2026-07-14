@@ -75,4 +75,4 @@ cron.schedule("* * * * *", () => require("./jobs/reminderChecker").run().catch(e
 // Rostering .ics feed poll: every 15 minutes
 cron.schedule("*/15 * * * *", () => require("./jobs/rosterPoller").run().catch(e => console.error("[cron:roster]", e.message)));
 // Pull from connected Microsoft/Google calendars: every 15 minutes
-cron.schedule("*/15 * * * *", () => require("./jobs/calendarPull").run().catch(e => console.error("[cron:calendarPull]", e.message)));rr
+cron.schedule("*/15 * * * *", () => require("./jobs/calendarPull").run().catch(e => console.error("[cron:calendarPull]", e.message)));
