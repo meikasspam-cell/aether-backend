@@ -1,7 +1,8 @@
 -- Aether backend schema (Postgres)
--- Run once against your database, e.g.: psql "$DATABASE_URL" -f db/schema.sql
-
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+-- Applied automatically on every server boot (see server.js) — safe to run
+-- repeatedly since everything here is IF NOT EXISTS / ON CONFLICT DO NOTHING.
+-- gen_random_uuid() has been built into Postgres core since v13, so no
+-- extension needs to be created (some managed hosts restrict CREATE EXTENSION).
 
 CREATE TABLE IF NOT EXISTS settings (
   id INT PRIMARY KEY DEFAULT 1,
